@@ -44,7 +44,20 @@ class OpenAIProvider(AIProvider):
             return f"Error calling OpenAI: {str(e)}"
 
     def recommend_team_composition(self, summoners: List[str], summoner_stats: Dict[str, List[Dict]]) -> str:
-        prompt = f"Given the following summoners and their stats, recommend the best team composition (assign roles):\nSummoners: {summoners}\nStats: {summoner_stats}"
+        formatted_lines = []
+        for summoner in summoners:
+            stats = summoner_stats.get(summoner)
+            if stats:
+                formatted_lines.append(f"- {summoner}: {stats}")
+            else:
+                formatted_lines.append(f"- {summoner}: No stats available")
+
+        prompt = (
+            "Given the following summoners and their stats, recommend the best team composition (assign roles):\n"
+            f"Summoners: {summoners}\n"
+            "Stats:\n"
+            + "\n".join(formatted_lines)
+        )
         try:
             response = self.client.chat.completions.create(
                 model="gpt-4o",

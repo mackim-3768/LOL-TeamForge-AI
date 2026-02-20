@@ -9,6 +9,9 @@ from backend.core_api.ai_module import get_ai_provider, AIProvider
 from backend.core_api.playstyle_tags import upsert_playstyle_snapshot, TAG_VERSION
 from backend.core_api.duo_synergy import compute_duo_synergy
 from backend.tasks import collect_summoner_data
+from backend.rag.router import router as rag_router
+from backend.rag.feedback_service import SpectateFeedbackService
+from backend.rag.schemas import SpectateFeedbackRequest, SpectateFeedbackResponse
 from fastapi.middleware.cors import CORSMiddleware
 import logging
 from datetime import datetime, timedelta
@@ -26,6 +29,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(rag_router)
 
 # Dependency injection for Collector Service
 def get_collector_service():
@@ -704,3 +708,13 @@ def recommend_team(request: TeamCompRequest, db: Session = Depends(get_db)):
     ai = get_ai_provider()
     recommendation = ai.recommend_team_composition(request.summoner_names, all_stats)
     return AnalysisResponse(analysis=recommendation)
+
+
+@app.post("/analysis/summoner/{name}/spectate-feedback", response_model=SpectateFeedbackResponse)
+def generate_spectate_feedback(
+    name: str,
+    request: SpectateFeedbackRequest,
+    db: Session = Depends(get_db),
+):
+    service = SpectateFeedbackService(db)
+    return service.generate_feedback(name, request)

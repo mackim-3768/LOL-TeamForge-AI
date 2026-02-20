@@ -9,3 +9,6 @@ celery
 redis
 openai
 pymysql
+qdrant-client
+youtube-transcript-api
+yt-dlp

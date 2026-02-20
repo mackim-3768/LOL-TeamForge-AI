@@ -22,6 +22,15 @@ services:
     ports:
       - "6379:6379"
 
+  qdrant:
+    image: qdrant/qdrant:v1.12.6
+    container_name: lol-flex-analyst-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
   backend:
     build:
       context: .
@@ -33,9 +42,19 @@ services:
       REDIS_URL: redis://redis:6379/0
       RIOT_API_KEY: ${RIOT_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      QDRANT_URL: http://qdrant:6333
+      RAG_QDRANT_COLLECTION: ${RAG_QDRANT_COLLECTION:-lol_spectate_rag_v1}
+      RAG_CONTEXT_ROOT: /app/Context
+      RAG_EMBED_MODEL: ${RAG_EMBED_MODEL:-text-embedding-3-small}
+      RAG_TAG_MODEL: ${RAG_TAG_MODEL:-gpt-4o-mini}
+      RAG_GEN_MODEL: ${RAG_GEN_MODEL:-gpt-4o-mini}
+      RAG_CONFIDENCE_THRESHOLD: ${RAG_CONFIDENCE_THRESHOLD:-0.62}
     depends_on:
       - mariadb
       - redis
+      - qdrant
+    volumes:
+      - ./Context:/app/Context
     ports:
       - "8000:8000"
 
@@ -50,9 +69,19 @@ services:
       REDIS_URL: redis://redis:6379/0
       RIOT_API_KEY: ${RIOT_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      QDRANT_URL: http://qdrant:6333
+      RAG_QDRANT_COLLECTION: ${RAG_QDRANT_COLLECTION:-lol_spectate_rag_v1}
+      RAG_CONTEXT_ROOT: /app/Context
+      RAG_EMBED_MODEL: ${RAG_EMBED_MODEL:-text-embedding-3-small}
+      RAG_TAG_MODEL: ${RAG_TAG_MODEL:-gpt-4o-mini}
+      RAG_GEN_MODEL: ${RAG_GEN_MODEL:-gpt-4o-mini}
+      RAG_CONFIDENCE_THRESHOLD: ${RAG_CONFIDENCE_THRESHOLD:-0.62}
     depends_on:
       - mariadb
       - redis
+      - qdrant
+    volumes:
+      - ./Context:/app/Context
     command: ["celery", "-A", "backend.celery_app.celery_app", "worker", "--loglevel=info"]
 
   frontend:
@@ -79,3 +108,4 @@ services:
 
 volumes:
   mariadb_data:
+  qdrant_data:

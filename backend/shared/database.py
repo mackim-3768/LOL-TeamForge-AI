@@ -35,6 +35,7 @@ class Summoner(Base):
     matches = relationship("MatchPerformance", back_populates="summoner")
     playstyle_tags = relationship("SummonerPlaystyleTag", back_populates="summoner")
     analysis = relationship("SummonerAnalysis", back_populates="summoner", uselist=False)
+    rag_feedback_logs = relationship("RagFeedbackLog", back_populates="summoner")
 
 class MatchPerformance(Base):
     __tablename__ = "match_performances"
@@ -95,6 +96,73 @@ class SummonerAnalysis(Base):
     updated_at = Column(DateTime, default=datetime.utcnow)
 
     summoner = relationship("Summoner", back_populates="analysis")
+
+
+class RagDocument(Base):
+    __tablename__ = "rag_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    canonical_id = Column(String(80), unique=True, index=True)
+    version = Column(Integer, default=1)
+    source_type = Column(String(20), index=True)  # text|youtube
+    source_url = Column(String(1024), nullable=True)
+    title = Column(String(200))
+    language = Column(String(16), default="ko", index=True)
+    patch_version = Column(String(32), nullable=True, index=True)
+    status = Column(String(20), default="ACTIVE", index=True)
+    auto_tags = Column(JSON)
+    manual_tags = Column(JSON)
+    confidence = Column(Float, default=0.0)
+    fingerprint = Column(String(64), nullable=True, index=True)
+    deleted_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    chunks = relationship("RagChunk", back_populates="document")
+    jobs = relationship("RagIngestionJob", back_populates="document")
+
+
+class RagChunk(Base):
+    __tablename__ = "rag_chunks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    document_id = Column(Integer, ForeignKey("rag_documents.id"), index=True)
+    chunk_index = Column(Integer, default=0)
+    text = Column(Text)
+    token_count = Column(Integer, default=0)
+    metadata_json = Column(JSON)
+    qdrant_point_id = Column(String(128), nullable=True, unique=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    document = relationship("RagDocument", back_populates="chunks")
+
+
+class RagIngestionJob(Base):
+    __tablename__ = "rag_ingestion_jobs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    document_id = Column(Integer, ForeignKey("rag_documents.id"), index=True)
+    source_type = Column(String(20), index=True)  # text|youtube
+    status = Column(String(20), default="QUEUED", index=True)  # QUEUED|RUNNING|DONE|FAILED
+    payload = Column(JSON)
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    document = relationship("RagDocument", back_populates="jobs")
+
+
+class RagFeedbackLog(Base):
+    __tablename__ = "rag_feedback_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    summoner_id = Column(Integer, ForeignKey("summoners.id"), index=True)
+    match_id = Column(String(50), nullable=True, index=True)
+    request_json = Column(JSON)
+    response_json = Column(JSON)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    summoner = relationship("Summoner", back_populates="rag_feedback_logs")
 
 def init_db():
     Base.metadata.create_all(bind=engine)
